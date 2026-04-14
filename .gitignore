@@ -1,0 +1,11 @@
+/camera_sender.py
+/camera_viewer.py
+/face_dataset_collector.py
+/process_dataset_images.py
+/simulate_log.py
+/supervisory_system.R
+/supervisory_system_draft1_iot.pbix
+/tflite_to_c_header.py
+/train_face_model.py
+dataset/
+.venv/
