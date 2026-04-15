@@ -73,18 +73,15 @@ void setup_camera() {
   config.xclk_freq_hz = 20000000;
   config.pixel_format = PIXFORMAT_GRAYSCALE; 
   config.frame_size = FRAMESIZE_QVGA; 
-  config.fb_count = 2; // Reduced to save memory and improve stability
+  config.fb_count = 2; 
 
   esp_err_t err = esp_camera_init(&config);
   if (err != ESP_OK) {
-    Serial.printf("Camera init failed with error 0x%x", err);
+    Serial.printf("Camera init failed", err);
     return;
   }
 
   sensor_t * s = esp_camera_sensor_get();
-  // Invert the feed: Adjust these based on your mounting
-  s->set_vflip(s, 1);    // 1 to flip vertically
-  s->set_hmirror(s, 1);  // 1 to flip horizontally (mirror)
 }
 
 void setup() {
@@ -152,7 +149,7 @@ void setup() {
     html += ".status-indicator{padding:10px 20px; border-radius:30px; background:#111; border:1px solid #333; margin-top:20px; color:#aaa; font-family:monospace;}";
     html += "#indicator-dot{display:inline-block; width:10px; height:10px; background:#00ff9d; border-radius:50%; margin-right:10px; box-shadow:0 0 10px #00ff9d;}";
     html += "</style></head><body>";
-    html += "<div class='header'><h1>EdgeVision AI Supervisory</h1></div>";
+    html += "<div class='header'><h1>EdgeAI Supervisory System</h1></div>";
     html += "<div class='main'>";
     html += "<div class='feed-container'>";
     html += "<img id='feed' src='/live'>";
@@ -233,6 +230,6 @@ void loop() {
     lastResult = kCategoryLabels[best_idx];
   }
   esp_camera_fb_return(fb);
-  delay(1); // Give some time for web tasks
+  delay(1);
 }
 

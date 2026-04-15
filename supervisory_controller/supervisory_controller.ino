@@ -4,7 +4,7 @@
 #include <HTTPClient.h>
 #include <ESPmDNS.h>
 #include <ESPAsyncWebServer.h>
-#include <BluetoothSerial.h> // Using built-in ESP32 Bluetooth
+#include <BluetoothSerial.h> 
 
 const char* ssid = "abhayhotspot";
 const char* password = "abhay123";
@@ -13,12 +13,12 @@ const char* board1_host = "http://esp32.local";
 AsyncWebServer server(80);
 BluetoothSerial SerialBT;
 
-// Signal Pins to Arduino Nano
+//Signal Pins to Nano
 const int UNLOCK_OUT_PIN = 14;
 const int LOCKDOWN_OUT_PIN = 15;
 
-// Supervisory State
-String lastLabel = "Waiting...";
+//Supervisory State
+String lastLabel = "Waiting";
 float lastConfidence = 0.0;
 int matchCount = 0;
 int failureCount = 0;
@@ -31,7 +31,7 @@ String supervisoryMsg = "System Ready";
 
 void setup() {
   Serial.begin(115200);
-  SerialBT.begin("SecuritySupervisor"); // Bluetooth device name
+  SerialBT.begin("SecuritySupervisor"); //device name
   
   pinMode(UNLOCK_OUT_PIN, OUTPUT);
   digitalWrite(UNLOCK_OUT_PIN, LOW);
@@ -78,7 +78,7 @@ void setup() {
 
 void triggerUnlock() {
     if (lockdownActive) return;
-    supervisoryMsg = "Unlocking Door...";
+    supervisoryMsg = "Unlocking Door";
     digitalWrite(UNLOCK_OUT_PIN, HIGH);
     // Auto-relock timer logic on supervisor
     static TimerHandle_t xRelockTimer = xTimerCreate("Relock", pdMS_TO_TICKS(5000), pdFALSE, (void*)0, [](TimerHandle_t xTimer){
