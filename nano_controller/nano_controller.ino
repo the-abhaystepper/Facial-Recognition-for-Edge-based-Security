@@ -20,26 +20,36 @@ void setup() {
   Serial.begin(9600);
   pinMode(RED_LED_PIN, OUTPUT);
   pinMode(GREEN_LED_PIN, OUTPUT);
+  pinMode(UNLOCK_IN_PIN, INPUT);
+  pinMode(LOCKDOWN_IN_PIN, INPUT);
   
   //Power on Test
-  Serial.println("Testing LEDs");
+  Serial.println("Testing LEDs...");
   updateLEDs(true, false); delay(500); 
   updateLEDs(false, true); delay(500); 
   updateLEDs(false, false);
   
-  Serial.println("Actuator Ready");
+  Serial.println("Actuator Ready. Monitoring Signals...");
 }
 
 void loop() {
   int unlockRaw = analogRead(UNLOCK_IN_PIN);
   int lockdownRaw = analogRead(LOCKDOWN_IN_PIN);
 
+  // Debugging: Print values every second
+  static unsigned long lastPrint = 0;
+  if (millis() - lastPrint > 1000) {
+    Serial.print("Signals - Unlock: "); Serial.print(unlockRaw);
+    Serial.print(" | Lockdown: "); Serial.println(lockdownRaw);
+    lastPrint = millis();
+  }
+
   bool supervisorUnlock = (unlockRaw > SIGNAL_THRESHOLD);
   bool supervisorLockdown = (lockdownRaw > SIGNAL_THRESHOLD);
 
   if (supervisorLockdown) {
     if (!isLockdown) {
-      Serial.println("STATUS: LOCKDOWN");
+      Serial.println(">>> EVENT: LOCKDOWN SIGNAL RECEIVED");
       isLockdown = true;
       isUnlocked = false;
     }
@@ -47,7 +57,7 @@ void loop() {
   } 
   else if (supervisorUnlock) {
     if (!isUnlocked) {
-      Serial.println("STATUS: UNLOCKED");
+      Serial.println(">>> EVENT: UNLOCK SIGNAL RECEIVED");
       isUnlocked = true;
       isLockdown = false;
     }
@@ -55,7 +65,7 @@ void loop() {
   } 
   else {
     if (isLockdown || isUnlocked) {
-      Serial.println("STATUS: STANDBY");
+      Serial.println(">>> STATUS: STANDBY");
       isLockdown = false;
       isUnlocked = false;
     }

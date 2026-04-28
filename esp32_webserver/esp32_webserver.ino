@@ -202,34 +202,46 @@ void setup() {
   });
 
   server.begin();
-  Serial.println("System Ready. IP: " + WiFi.localIP().toString());
+  Serial.print("BOARD_STATUS: ONLINE | IP: "); Serial.println(WiFi.localIP());
+
+  // Start AI Task on Core 0 with a much larger stack for TFLite
+  xTaskCreatePinnedToCore([](void* p){
+    Serial.println("SYSTEM_STATUS: AI Task Started on Core 0");
+    while(1) {
+      camera_fb_t * fb = esp_camera_fb_get();
+      if (!fb) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
+
+      // ROI and Inference logic
+      int start_x = (fb->width - 96) / 2;
+      int start_y = (fb->height - 96) / 2;
+      for (int y = 0; y < 96; y++) {
+        for (int x = 0; x < 96; x++) {
+          int fb_idx = (start_y + y) * fb->width + (start_x + x);
+          input->data.int8[y * 96 + x] = (int8_t)((int)fb->buf[fb_idx] - 128);
+        }
+      }
+      
+      if (interpreter->Invoke() == kTfLiteOk) {
+        int8_t* results = output->data.int8;
+        float max_score = -128.0; int best_idx = 2; float sum_exp = 0.0;
+        for(int i=0; i<kNumClasses; i++) { if ((float)results[i] > max_score) { max_score = (float)results[i]; best_idx = i; } }
+        for(int i=0; i<kNumClasses; i++) sum_exp += expf(((float)results[i] - max_score) * 0.125f);
+        
+        lastConfidence = (expf(0) / sum_exp) * 100.0f;
+        lastResult = kCategoryLabels[best_idx];
+        Serial.printf("AI_DEBUG: [%s] Conf: %.1f%%\n", lastResult.c_str(), lastConfidence);
+      }
+      esp_camera_fb_return(fb);
+      vTaskDelay(pdMS_TO_TICKS(50)); // Moderate delay for stability
+    }
+  }, "AITask", 20000, NULL, 1, NULL, 0); // Stack increased to 20000
 }
 
+
 void loop() {
-  camera_fb_t * fb = esp_camera_fb_get();
-  if (!fb) return;
-  int start_x = (fb->width - 96) / 2;
-  int start_y = (fb->height - 96) / 2;
-  for (int y = 0; y < 96; y++) {
-    for (int x = 0; x < 96; x++) {
-      int fb_idx = (start_y + y) * fb->width + (start_x + x);
-      input->data.int8[y * 96 + x] = (int8_t)((int)fb->buf[fb_idx] - 128);
-    }
-  }
-  if (interpreter->Invoke() == kTfLiteOk) {
-    int8_t* results = output->data.int8;
-    float max_score = -128.0;
-    int best_idx = 2;
-    float sum_exp = 0.0;
-    for(int i=0; i<kNumClasses; i++) {
-        if ((float)results[i] > max_score) { max_score = (float)results[i]; best_idx = i; }
-        lastScores[i] = results[i];
-    }
-    for(int i=0; i<kNumClasses; i++) sum_exp += expf(((float)results[i] - max_score) * 0.125f);
-    lastConfidence = (expf(0) / sum_exp) * 100.0f;
-    lastResult = kCategoryLabels[best_idx];
-  }
-  esp_camera_fb_return(fb);
-  delay(1);
+  // Loop is now empty - WiFi and AsyncWebServer run in background on Core 1
+  delay(1000);
+  if (WiFi.status() != WL_CONNECTED) { ESP.restart(); }
 }
+
 

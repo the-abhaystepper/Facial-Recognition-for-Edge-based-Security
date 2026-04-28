@@ -8,7 +8,7 @@
 
 const char* ssid = "abhayhotspot";
 const char* password = "abhay123";
-const char* board1_host = "http://esp32.local";
+const char* board1_host = "http://10.73.101.178";
 
 AsyncWebServer server(80);
 BluetoothSerial SerialBT;
@@ -25,7 +25,7 @@ int failureCount = 0;
 bool lockdownActive = false;
 unsigned long lockdownStartTime = 0;
 const unsigned long LOCKDOWN_DURATION = 30000;
-const int REQUIRED_MATCHES = 8;
+const int REQUIRED_MATCHES = 4;
 
 String supervisoryMsg = "System Ready";
 
@@ -77,11 +77,17 @@ void setup() {
 }
 
 void triggerUnlock() {
-    if (lockdownActive) return;
+    if (lockdownActive) {
+      Serial.println("!!! UNLOCK BLOCKED: System is in Lockdown");
+      return;
+    }
+    Serial.println(">>> SIGNAL: Sending UNLOCK to Nano (Pin 14 HIGH)");
     supervisoryMsg = "Unlocking Door";
     digitalWrite(UNLOCK_OUT_PIN, HIGH);
+    
     // Auto-relock timer logic on supervisor
     static TimerHandle_t xRelockTimer = xTimerCreate("Relock", pdMS_TO_TICKS(5000), pdFALSE, (void*)0, [](TimerHandle_t xTimer){
+        Serial.println(">>> SIGNAL: Relocking (Pin 14 LOW)");
         digitalWrite(UNLOCK_OUT_PIN, LOW);
     });
     xTimerStart(xRelockTimer, 0);
@@ -117,7 +123,8 @@ void loop() {
     }
 
     HTTPClient http;
-    http.setConnectTimeout(1000);
+    http.setTimeout(5000); // 5 second read timeout
+    http.setConnectTimeout(3000); // 3 second connect timeout
     http.begin(String(board1_host) + "/status");
     int httpCode = http.GET();
 
@@ -137,25 +144,47 @@ void loop() {
         lastConfidence = payload.substring(confStart, confEnd).toFloat();
       }
 
-      if (lastLabel != "Unknown" && lastLabel != "Waiting..." && lastLabel != "Initializing..." && lastConfidence > 85.0) {
+      if (lastLabel != "Unknown" && lastLabel != "Waiting..." && lastLabel != "Initializing..." && lastConfidence > 70.0) { 
         matchCount++; failureCount = 0;
+        Serial.print(">>> [MATCH] Target: "); Serial.print(lastLabel); 
+        Serial.print(" | Conf: "); Serial.print(lastConfidence);
+        Serial.print("% | Progress: "); Serial.print(matchCount); Serial.print("/"); Serial.println(REQUIRED_MATCHES);
+        
         if (matchCount >= REQUIRED_MATCHES) {
           triggerUnlock();
           notifySensor("Access+Granted:" + lastLabel);
-          matchCount = 0; delay(5000);
+          matchCount = 0; 
+          delay(5000); // Keep unlocked for 5 seconds
         }
-      } else if (lastLabel == "Unknown" && lastConfidence > 60.0) {
-        matchCount = 0; failureCount++;
-        if (failureCount > 15) {
-          lockdownActive = true; lockdownStartTime = millis();
+      } else if (lastLabel == "Unknown" && lastConfidence > 50.0) {
+        matchCount = 0; 
+        failureCount++;
+        Serial.print(">>> [WARNING] Unknown Face | Fail Count: "); Serial.print(failureCount);
+        Serial.print("/6 | Conf: "); Serial.print(lastConfidence); Serial.println("%");
+        
+        if (failureCount > 5) {
+          Serial.println("!!! [ALARM] LOCKDOWN TRIGGERED");
+          lockdownActive = true; 
+          lockdownStartTime = millis();
           supervisoryMsg = "LOCKDOWN ACTIVE";
           notifySensor("LOCKDOWN_ACTIVE");
         }
-      } else { if (matchCount > 0) matchCount--; }
+      } else { 
+        if (matchCount > 0) matchCount--; 
+        Serial.print("."); // Heartbeat to show connection is working
+      }
+    } else {
+      Serial.print("[NET] Error: "); Serial.print(httpCode);
+      Serial.print(" | Host: "); Serial.println(board1_host);
+      delay(1000);
     }
     http.end();
+  } else {
+    Serial.println("[WIFI] Disconnected!");
+    WiFi.begin(ssid, password);
+    delay(2000);
   }
-  delay(500);
+  delay(1000); // Slower polling for maximum stability
 }
 
 
